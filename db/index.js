@@ -52,6 +52,7 @@ const {
 } = require('./state-util');
 const Functions = require('./functions');
 const RuleUtil = require('./rule-util');
+const { RuleSafety, getRuleSafety, areSafeParamNames } = require('./rule-guard');
 const PathUtil = require('../common/path-util');
 
 class DB {
@@ -2544,7 +2545,7 @@ class DB {
     return converted;
   }
 
-  // TODO(minsulee2): Need to be investigated. Using new Function() is not recommended.
+  // NOTE: Compiling does not run anything. Callers must check the rule with rule-guard first.
   static makeWriteRuleEvalFunction(ruleCodeSnippet, pathVars) {
     return new Function(
         'auth', 'data', 'newData', 'currentTime', 'blockNumber', 'blockTime', 'parsedValuePath',
@@ -2576,6 +2577,11 @@ class DB {
     try {
       const writeRuleCodeSnippet = makeWriteRuleCodeSnippet(ruleString);
       writeRuleEvalFunc = DB.makeWriteRuleEvalFunction(writeRuleCodeSnippet, pathVars);
+      // After compiling, so that a rule with broken syntax keeps its original error.
+      if (getRuleSafety(ruleString) !== RuleSafety.SAFE ||
+          !areSafeParamNames(Object.keys(pathVars))) {
+        throw new Error('Not-allowed expression');
+      }
     } catch (err) {
       return {
         code: TxResultCode.EVAL_RULE_SYNTAX_ERROR,
