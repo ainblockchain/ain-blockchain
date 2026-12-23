@@ -4,6 +4,7 @@ const logger = new (require('../logger'))('STATE_UTIL');
 const _ = require('lodash');
 const espree = require('espree');
 const CommonUtil = require('../common/common-util');
+const { RuleSafety, getRuleSafety } = require('./rule-guard');
 const {
   isEnabledTimerFlag,
   PredefinedDbPaths,
@@ -343,6 +344,11 @@ function isValidWriteRule(variableLabels, ruleString) {
             `in rule string: ${ruleString}`);
         return false;
       }
+    }
+    // Rules that do not parse can never be evaluated and stay accepted as before.
+    if (getRuleSafety(ruleString) === RuleSafety.UNSAFE) {
+      logger.info(`[${LOG_HEADER}] Rule includes a not-allowed expression: ${ruleString}`);
+      return false;
     }
   }
 
